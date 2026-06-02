@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Envelope Encryption Expo Demo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .flash-red { animation: flash 1.5s ease-out; }
+        @keyframes flash {
+            0% { background-color: #fee2e2; border-color: #ef4444; }
+            100% { background-color: #1e293b; border-color: #334155; }
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white font-sans min-h-screen p-8">
+
+    <h1 class="text-3xl font-bold text-center mb-8 text-blue-400">Envelope Encryption Interaktiv Flyt</h1>
+
+    <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
+        
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700">
+            <h2 class="text-xl font-semibold mb-4 text-white">Klient (Input / Output)</h2>
+            
+            <div class="mb-6">
+                <label class="block text-sm text-gray-400 mb-2">Skriv inn hemmelighet:</label>
+                <input type="text" id="inputText" class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-white mb-2" placeholder="F.eks. Personnummer...">
+                <button onclick="encryptData()" class="w-full bg-blue-600 hover:bg-blue-500 py-2 rounded font-bold transition">Krypter & Lagre</button>
+            </div>
+
+            <div>
+                <button onclick="decryptData()" class="w-full bg-green-600 hover:bg-green-500 py-2 rounded font-bold transition mb-2">Hent & Dekrypter</button>
+                <label class="block text-sm text-gray-400 mb-2">Resultat:</label>
+                <div id="outputText" class="w-full p-2 h-10 rounded bg-slate-900 border border-slate-600 text-green-400 font-mono text-sm flex items-center overflow-hidden">
+                </div>
+            </div>
+        </div>
+
+        <div id="ramBox" class="bg-slate-800 p-6 rounded-lg border border-slate-700 transition-colors">
+            <h2 class="text-xl font-semibold mb-4 text-red-400">Minne (RAM) - Data in Use</h2>
+            <p class="text-xs text-gray-400 mb-4">Her eksponeres nøklene i klartekst midlertidig under kryptografiske operasjoner.</p>
+            
+            <div class="mb-4">
+                <label class="block text-xs text-gray-500">DEK (Klartekst):</label>
+                <div id="ramDek" class="w-full p-2 rounded bg-black border border-slate-700 text-red-400 font-mono text-xs break-all h-16 opacity-50"></div>
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500">Data (Klartekst):</label>
+                <div id="ramData" class="w-full p-2 rounded bg-black border border-slate-700 text-white font-mono text-xs break-all h-10 opacity-50"></div>
+            </div>
+        </div>
+
+        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700">
+            <h2 class="text-xl font-semibold mb-4 text-green-400">Database - Data at Rest</h2>
+            <p class="text-xs text-gray-400 mb-4">Dette lagres permanent. Selv om databasen kompromitteres, er innholdet ubrukelig uten KEK.</p>
+            
+            <div class="mb-4">
+                <label class="block text-xs text-gray-500">Kryptert Payload (Ciphertext):</label>
+                <div id="dbCiphertext" class="w-full p-2 rounded bg-black border border-slate-700 text-gray-400 font-mono text-xs break-all h-16"></div>
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500">Wrapped DEK:</label>
+                <div id="dbWrappedDek" class="w-full p-2 rounded bg-black border border-slate-700 text-yellow-500 font-mono text-xs break-all h-16"></div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Lagrer tilstanden slik en database ville gjort
+        let storedCiphertext = "";
+        let storedWrappedDek = "";
+
+        function triggerRamFlash(dek, data) {
+            const ramBox = document.getElementById("ramBox");
+            const ramDek = document.getElementById("ramDek");
+            const ramData = document.getElementById("ramData");
+
+            ramDek.innerText = dek;
+            ramData.innerText = data;
+            ramDek.style.opacity = "1";
+            ramData.style.opacity = "1";
+            
+            ramBox.classList.remove("flash-red");
+            void ramBox.offsetWidth; // Trigger reflow for CSS animation
+            ramBox.classList.add("flash-red");
+
+            // Fjern sporet i minnet etter operasjonen for å simulere garbage collection
+            setTimeout(() => {
+                ramDek.style.opacity = "0.2";
+                ramData.style.opacity = "0.2";
+                ramDek.innerText = "[Minne frigjort]";
+                ramData.innerText = "[Minne frigjort]";
+            }, 2500);
+        }
+
+        async function encryptData() {
+            const text = document.getElementById("inputText").value;
+            if(!text) return;
+
+            const res = await fetch('/encrypt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: text })
+            });
+            const data = await res.json();
+
+            // Oppdater Database-visning
+            storedCiphertext = data.ciphertext;
+            storedWrappedDek = data.wrapped_dek;
+            document.getElementById("dbCiphertext").innerText = storedCiphertext;
+            document.getElementById("dbWrappedDek").innerText = storedWrappedDek;
+
+            // Trigger visuell "lekksje" i minnet
+            triggerRamFlash(data.dek_in_memory, data.plaintext);
+            
+            // Nullstill input
+            document.getElementById("inputText").value = "";
+            document.getElementById("outputText").innerText = "";
+        }
+
+        async function decryptData() {
+            if(!storedCiphertext) return;
+
+            const res = await fetch('/decrypt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    ciphertext: storedCiphertext,
+                    wrapped_dek: storedWrappedDek
+                })
+            });
+            const data = await res.json();
+
+            // Vis resultatet i output
+            document.getElementById("outputText").innerText = data.plaintext;
+
+            // Trigger visuell lekksje under utpakking
+            triggerRamFlash(data.dek_in_memory, data.plaintext);
+        }
+    </script>
+</body>
+</html>
