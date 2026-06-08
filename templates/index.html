@@ -3,100 +3,227 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Envelope Encryption Expo Demo</title>
+    <title>Sikri Elements - Envelope Encryption</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        .flash-red { animation: flash 1.5s ease-out; }
-        @keyframes flash {
-            0% { background-color: #fee2e2; border-color: #ef4444; }
-            100% { background-color: #1e293b; border-color: #334155; }
+        body { background-color: #0f172a; }
+        
+        .neon-border-red { box-shadow: 0 0 20px rgba(239, 68, 68, 0.6); border-color: #ef4444 !important; }
+        .neon-border-green { box-shadow: 0 0 20px rgba(34, 197, 94, 0.6); border-color: #22c55e !important; }
+        .neon-border-blue { box-shadow: 0 0 20px rgba(59, 130, 246, 0.6); border-color: #3b82f6 !important; }
+        .neon-border-yellow { box-shadow: 0 0 20px rgba(234, 179, 8, 0.6); border-color: #eab308 !important; }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #10b981; }
+
+        .scanline {
+            position: relative;
+            overflow: hidden;
+            background: #020617;
+        }
+        .scanline::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .glitch-text { animation: glitch 0.2s linear infinite; }
+        @keyframes glitch {
+            0% { transform: translate(0) }
+            20% { transform: translate(-2px, 1px) }
+            40% { transform: translate(-1px, -1px) }
+            60% { transform: translate(2px, 1px) }
+            80% { transform: translate(1px, -1px) }
+            100% { transform: translate(0) }
         }
     </style>
 </head>
-<body class="bg-slate-900 text-white font-sans min-h-screen p-8">
+<body class="text-white font-sans min-h-screen p-6 flex flex-col items-center justify-center">
 
-    <h1 class="text-3xl font-bold text-center mb-8 text-blue-400">Envelope Encryption Interaktiv Flyt</h1>
+    <div class="w-full max-w-7xl">
+        <h1 class="text-4xl font-black text-center mb-8 text-transparent bg-clip-text bg-gradient-to-r from-blue-500 via-emerald-400 to-yellow-500 tracking-widest uppercase drop-shadow-lg">
+            [ Elements Platform: Crypto Flow ]
+        </h1>
 
-    <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6">
-        
-        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700">
-            <h2 class="text-xl font-semibold mb-4 text-white">Klient (Input / Output)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             
-            <div class="mb-6">
-                <label class="block text-sm text-gray-400 mb-2">Skriv inn hemmelighet:</label>
-                <input type="text" id="inputText" class="w-full p-2 rounded bg-slate-900 border border-slate-600 text-white mb-2" placeholder="F.eks. Personnummer...">
-                <button onclick="encryptData()" class="w-full bg-blue-600 hover:bg-blue-500 py-2 rounded font-bold transition">Krypter & Lagre</button>
-            </div>
-
-            <div>
-                <button onclick="decryptData()" class="w-full bg-green-600 hover:bg-green-500 py-2 rounded font-bold transition mb-2">Hent & Dekrypter</button>
-                <label class="block text-sm text-gray-400 mb-2">Resultat:</label>
-                <div id="outputText" class="w-full p-2 h-10 rounded bg-slate-900 border border-slate-600 text-green-400 font-mono text-sm flex items-center overflow-hidden">
+            <div id="clientBox" class="bg-slate-800 p-6 rounded-lg border border-slate-600 transition-all duration-300">
+                <h2 class="text-xl font-bold mb-4 text-blue-400 flex items-center uppercase tracking-wider">
+                    <span class="bg-blue-500/20 p-2 rounded mr-3 text-blue-400">01</span> Applikasjon / Klient
+                </h2>
+                <div class="mb-6">
+                    <input type="text" id="inputText" class="w-full p-3 rounded bg-slate-900 border border-slate-600 text-white mb-4 focus:border-blue-500 focus:outline-none font-mono" placeholder="Skriv inn sensitiv data (f.eks. personnummer)...">
+                    <button id="btnEncrypt" onclick="runEncryptionSequence()" class="w-full bg-blue-600 hover:bg-blue-500 py-3 rounded font-bold transition shadow-[0_0_15px_rgba(37,99,235,0.5)] uppercase tracking-wide">Krypter & Lagre</button>
+                </div>
+                <div class="border-t border-slate-700 pt-6">
+                    <button id="btnDecrypt" onclick="runDecryptionSequence()" class="w-full bg-emerald-600 hover:bg-emerald-500 py-3 rounded font-bold transition shadow-[0_0_15px_rgba(5,150,105,0.5)] mb-4 uppercase tracking-wide opacity-50 cursor-not-allowed" disabled>Hent & Dekrypter</button>
+                    <div id="outputText" class="w-full p-3 h-12 rounded bg-slate-900 border border-slate-600 text-emerald-400 font-mono text-sm flex items-center overflow-hidden"></div>
                 </div>
             </div>
+
+            <div id="vaultBox" class="bg-slate-800 p-6 rounded-lg border border-slate-600 transition-all duration-300">
+                <h2 class="text-xl font-bold mb-4 text-yellow-400 flex items-center uppercase tracking-wider">
+                    <span class="bg-yellow-500/20 p-2 rounded mr-3 text-yellow-400">02</span> HashiCorp Vault (KMS)
+                </h2>
+                <p class="text-xs text-gray-400 mb-4">Beskytter master-nøkkelen (KEK). Utfører wrapping/unwrapping av DEK uten at KEK forlater Vault.</p>
+                
+                <div class="mb-4">
+                    <label class="block text-xs text-gray-500 uppercase tracking-widest mb-1">Status:</label>
+                    <div id="vaultStatus" class="w-full p-2 rounded bg-black border border-slate-700 text-gray-500 font-mono text-sm flex justify-between">
+                        <span>[ IDLE ]</span>
+                        <span id="vaultAuth" class="text-xs">AUTH: NONE</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 uppercase tracking-widest mb-1">Aktiv Operasjon:</label>
+                    <div id="vaultOp" class="w-full p-3 rounded bg-black border border-slate-700 text-yellow-500 font-mono text-xs break-all h-20 opacity-30 transition-opacity duration-300">VENTER PÅ REQUEST...</div>
+                </div>
+            </div>
+
+            <div id="ramBox" class="bg-slate-800 p-6 rounded-lg border border-slate-600 transition-all duration-300 relative overflow-hidden">
+                <div id="ramWarning" class="absolute top-2 right-2 text-xs font-bold text-red-500 animate-pulse hidden">CRITICAL: DATA EXPOSED</div>
+                <h2 class="text-xl font-bold mb-4 text-red-400 flex items-center uppercase tracking-wider">
+                    <span class="bg-red-500/20 p-2 rounded mr-3 text-red-400">03</span> Minne (Data in Use)
+                </h2>
+                
+                <div class="mb-4">
+                    <label class="block text-xs text-gray-500 uppercase tracking-widest mb-1">Generert DEK (Klartekst):</label>
+                    <div id="ramDek" class="w-full p-3 rounded bg-black border border-slate-700 text-red-400 font-mono text-xs break-all h-16 opacity-30 transition-all duration-300">0x0000000000000000</div>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 uppercase tracking-widest mb-1">Payload (Klartekst):</label>
+                    <div id="ramData" class="w-full p-3 rounded bg-black border border-slate-700 text-white font-mono text-xs break-all h-12 opacity-30 transition-all duration-300">0x0000000000000000</div>
+                </div>
+            </div>
+
+            <div id="dbBox" class="bg-slate-800 p-6 rounded-lg border border-slate-600 transition-all duration-300">
+                <h2 class="text-xl font-bold mb-4 text-emerald-400 flex items-center uppercase tracking-wider">
+                    <span class="bg-emerald-500/20 p-2 rounded mr-3 text-emerald-400">04</span> MinIO (Data at Rest)
+                </h2>
+                
+                <div class="mb-4">
+                    <label class="block text-xs text-gray-500 uppercase tracking-widest mb-1">Ciphertext (AES-GCM):</label>
+                    <div id="dbCiphertext" class="w-full p-3 rounded bg-black border border-slate-700 text-gray-400 font-mono text-xs break-all h-16 shadow-inner">INGEN DATA</div>
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-500 uppercase tracking-widest mb-1">Wrapped DEK (Kryptert Nøkkel):</label>
+                    <div id="dbWrappedDek" class="w-full p-3 rounded bg-black border border-slate-700 text-yellow-600 font-mono text-xs break-all h-16 shadow-inner">INGEN NØKKEL</div>
+                </div>
+            </div>
+
         </div>
 
-        <div id="ramBox" class="bg-slate-800 p-6 rounded-lg border border-slate-700 transition-colors">
-            <h2 class="text-xl font-semibold mb-4 text-red-400">Minne (RAM) - Data in Use</h2>
-            <p class="text-xs text-gray-400 mb-4">Her eksponeres nøklene i klartekst midlertidig under kryptografiske operasjoner.</p>
-            
-            <div class="mb-4">
-                <label class="block text-xs text-gray-500">DEK (Klartekst):</label>
-                <div id="ramDek" class="w-full p-2 rounded bg-black border border-slate-700 text-red-400 font-mono text-xs break-all h-16 opacity-50"></div>
-            </div>
-            <div>
-                <label class="block text-xs text-gray-500">Data (Klartekst):</label>
-                <div id="ramData" class="w-full p-2 rounded bg-black border border-slate-700 text-white font-mono text-xs break-all h-10 opacity-50"></div>
-            </div>
-        </div>
-
-        <div class="bg-slate-800 p-6 rounded-lg border border-slate-700">
-            <h2 class="text-xl font-semibold mb-4 text-green-400">Database - Data at Rest</h2>
-            <p class="text-xs text-gray-400 mb-4">Dette lagres permanent. Selv om databasen kompromitteres, er innholdet ubrukelig uten KEK.</p>
-            
-            <div class="mb-4">
-                <label class="block text-xs text-gray-500">Kryptert Payload (Ciphertext):</label>
-                <div id="dbCiphertext" class="w-full p-2 rounded bg-black border border-slate-700 text-gray-400 font-mono text-xs break-all h-16"></div>
-            </div>
-            <div>
-                <label class="block text-xs text-gray-500">Wrapped DEK:</label>
-                <div id="dbWrappedDek" class="w-full p-2 rounded bg-black border border-slate-700 text-yellow-500 font-mono text-xs break-all h-16"></div>
-            </div>
+        <div class="w-full bg-black border border-slate-700 rounded-lg p-4 font-mono text-sm scanline shadow-[0_0_30px_rgba(0,0,0,0.8)] relative h-48 overflow-y-auto" id="terminal">
+            <div class="text-emerald-500 opacity-50 mb-1">root@elements-crypto-node:~# systemctl status key-manager</div>
+            <div class="text-emerald-500 opacity-50 mb-4">● Active: active (running) since Tue 2026-06-02 12:00:00 CEST</div>
         </div>
 
     </div>
 
     <script>
-        // Lagrer tilstanden slik en database ville gjort
         let storedCiphertext = "";
         let storedWrappedDek = "";
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-        function triggerRamFlash(dek, data) {
-            const ramBox = document.getElementById("ramBox");
-            const ramDek = document.getElementById("ramDek");
-            const ramData = document.getElementById("ramData");
-
-            ramDek.innerText = dek;
-            ramData.innerText = data;
-            ramDek.style.opacity = "1";
-            ramData.style.opacity = "1";
+        // Terminal Logikk med progress bar simulering
+        async function logTerminal(message, type="info", progress=false) {
+            const term = document.getElementById("terminal");
+            const div = document.createElement("div");
             
-            ramBox.classList.remove("flash-red");
-            void ramBox.offsetWidth; // Trigger reflow for CSS animation
-            ramBox.classList.add("flash-red");
-
-            // Fjern sporet i minnet etter operasjonen for å simulere garbage collection
-            setTimeout(() => {
-                ramDek.style.opacity = "0.2";
-                ramData.style.opacity = "0.2";
-                ramDek.innerText = "[Minne frigjort]";
-                ramData.innerText = "[Minne frigjort]";
-            }, 2500);
+            let color = "text-emerald-400";
+            if(type === "warn") color = "text-yellow-400";
+            if(type === "error") color = "text-red-500";
+            if(type === "highlight") color = "text-blue-400";
+            if(type === "vault") color = "text-yellow-300 font-bold";
+            
+            div.className = `${color} mt-1`;
+            term.appendChild(div);
+            
+            const prefix = `[${new Date().toISOString().split('T')[1].slice(0,-1)}] `;
+            
+            if(progress) {
+                div.innerHTML = prefix + message + " [";
+                for(let i=0; i<20; i++) {
+                    div.innerHTML += "█";
+                    term.scrollTop = term.scrollHeight;
+                    await sleep(30);
+                }
+                div.innerHTML += "] DONE";
+            } else {
+                const fullText = prefix + message;
+                for(let i=0; i<fullText.length; i++) {
+                    div.innerHTML += fullText[i];
+                    if (i % 2 === 0) await sleep(2); 
+                }
+            }
+            term.scrollTop = term.scrollHeight; 
         }
 
-        async function encryptData() {
+        function scrambleText(elementId, finalText, duration = 600) {
+            const el = document.getElementById(elementId);
+            const chars = '01ABCDEF98765432@#$&*';
+            let start = null;
+            function step(timestamp) {
+                if (!start) start = timestamp;
+                const progress = timestamp - start;
+                const percentage = Math.min(progress / duration, 1);
+                const revealCount = Math.floor(finalText.length * percentage);
+                let currentText = finalText.substring(0, revealCount);
+                for(let i = revealCount; i < finalText.length; i++) {
+                    currentText += chars[Math.floor(Math.random() * chars.length)];
+                }
+                el.innerText = currentText;
+                if (progress < duration) window.requestAnimationFrame(step);
+                else el.innerText = finalText;
+            }
+            window.requestAnimationFrame(step);
+        }
+
+        // Simulerer Secure Erase (Zeroization)
+        async function secureWipe(elementId) {
+            const el = document.getElementById(elementId);
+            el.classList.add("glitch-text");
+            el.innerText = "OVERWRITING MEMORY...";
+            await sleep(400);
+            el.classList.remove("glitch-text");
+            
+            let zeroString = "";
+            for(let i=0; i<32; i++) zeroString += "00 ";
+            el.innerText = zeroString.trim();
+            el.style.opacity = "0.2";
+            el.style.color = "#475569"; // Slate 600
+        }
+
+        function resetUI() {
+            ["clientBox", "ramBox", "vaultBox", "dbBox"].forEach(id => {
+                document.getElementById(id).className = "bg-slate-800 p-6 rounded-lg border border-slate-600 transition-all duration-300 relative z-10";
+            });
+            document.getElementById("ramWarning").classList.add("hidden");
+            document.getElementById("vaultStatus").innerHTML = "<span>[ IDLE ]</span><span class='text-xs'>AUTH: NONE</span>";
+            document.getElementById("vaultStatus").classList.remove("text-yellow-400");
+            document.getElementById("vaultOp").innerText = "VENTER PÅ REQUEST...";
+            
+            document.getElementById("ramDek").style.color = "#f87171"; // Red 400
+            document.getElementById("ramData").style.color = "#ffffff";
+        }
+
+        async function runEncryptionSequence() {
             const text = document.getElementById("inputText").value;
             if(!text) return;
+
+            document.getElementById("btnEncrypt").disabled = true;
+            document.getElementById("outputText").innerText = "";
+            resetUI();
+
+            await logTerminal("New payload received from application.", "highlight");
+            document.getElementById("clientBox").classList.add("neon-border-blue");
+            await sleep(500);
 
             const res = await fetch('/encrypt', {
                 method: 'POST',
@@ -104,39 +231,120 @@
                 body: JSON.stringify({ text: text })
             });
             const data = await res.json();
+            
+            // --- STEG 1: RAM & DEK ---
+            document.getElementById("clientBox").classList.remove("neon-border-blue");
+            document.getElementById("ramBox").classList.add("neon-border-red");
+            document.getElementById("ramWarning").classList.remove("hidden");
+            
+            await logTerminal("Generating 256-bit DEK in local memory...", "error", true);
+            document.getElementById("ramDek").style.opacity = "1";
+            scrambleText("ramDek", data.dek_in_memory, 800);
+            await sleep(800);
 
-            // Oppdater Database-visning
+            await logTerminal("Loading plaintext payload into RAM...", "warn");
+            document.getElementById("ramData").style.opacity = "1";
+            scrambleText("ramData", data.plaintext, 500);
+            await sleep(1000);
+
+            // --- STEG 2: VAULT (KMS) ---
+            document.getElementById("ramBox").classList.remove("neon-border-red");
+            document.getElementById("vaultBox").classList.add("neon-border-yellow");
+            document.getElementById("vaultStatus").innerHTML = "<span>[ ACTIVE ]</span><span class='text-xs text-green-400'>AUTH: SUCCESS (Token)</span>";
+            document.getElementById("vaultStatus").classList.add("text-yellow-400");
+            
+            await logTerminal("Vault connection established. Requesting transit/encrypt/dek...", "vault");
+            document.getElementById("vaultOp").style.opacity = "1";
+            scrambleText("vaultOp", `WRAPPING DEK:\n${data.dek_in_memory.substring(0,30)}...`, 600);
+            await logTerminal("Wrapping DEK with master KEK...", "vault", true);
+            await sleep(800);
+
+            // --- STEG 3: DATABASE ---
+            document.getElementById("vaultBox").classList.remove("neon-border-yellow");
+            document.getElementById("dbBox").classList.add("neon-border-green");
+            
+            await logTerminal("AES-GCM encryption complete. Persisting to MinIO...");
             storedCiphertext = data.ciphertext;
             storedWrappedDek = data.wrapped_dek;
-            document.getElementById("dbCiphertext").innerText = storedCiphertext;
-            document.getElementById("dbWrappedDek").innerText = storedWrappedDek;
-
-            // Trigger visuell "lekksje" i minnet
-            triggerRamFlash(data.dek_in_memory, data.plaintext);
             
-            // Nullstill input
+            scrambleText("dbCiphertext", data.ciphertext, 600);
+            scrambleText("dbWrappedDek", data.wrapped_dek, 600);
+            await sleep(1000);
+
+            // --- STEG 4: ZEROIZATION ---
+            document.getElementById("dbBox").classList.remove("neon-border-green");
+            document.getElementById("ramWarning").classList.add("hidden");
+            await logTerminal("Executing SECURE ZEROIZATION of volatile memory.", "highlight");
+            
+            secureWipe("ramDek");
+            secureWipe("ramData");
+            await sleep(1000);
+
+            await logTerminal("OPERATION SUCCESS. System state secured.", "info");
+            
             document.getElementById("inputText").value = "";
-            document.getElementById("outputText").innerText = "";
+            document.getElementById("btnEncrypt").disabled = false;
+            document.getElementById("btnDecrypt").disabled = false;
+            document.getElementById("btnDecrypt").classList.remove("opacity-50", "cursor-not-allowed");
         }
 
-        async function decryptData() {
+        async function runDecryptionSequence() {
             if(!storedCiphertext) return;
+            document.getElementById("btnDecrypt").disabled = true;
+            resetUI();
+
+            await logTerminal("Initiating fetch and decrypt sequence...", "highlight");
+            document.getElementById("dbBox").classList.add("neon-border-green");
+            await sleep(600);
 
             const res = await fetch('/decrypt', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    ciphertext: storedCiphertext,
-                    wrapped_dek: storedWrappedDek
-                })
+                body: JSON.stringify({ ciphertext: storedCiphertext, wrapped_dek: storedWrappedDek })
             });
             const data = await res.json();
 
-            // Vis resultatet i output
-            document.getElementById("outputText").innerText = data.plaintext;
+            // --- VAULT UNWRAP ---
+            document.getElementById("dbBox").classList.remove("neon-border-green");
+            document.getElementById("vaultBox").classList.add("neon-border-yellow");
+            document.getElementById("vaultStatus").innerHTML = "<span>[ ACTIVE ]</span><span class='text-xs text-green-400'>AUTH: SUCCESS (Token)</span>";
+            
+            await logTerminal("Passing Wrapped DEK to Vault for unwrapping...", "vault");
+            document.getElementById("vaultOp").style.opacity = "1";
+            scrambleText("vaultOp", `UNWRAPPING:\n${storedWrappedDek.substring(0,30)}...`, 600);
+            await logTerminal("Decrypting DEK with master KEK...", "vault", true);
+            await sleep(800);
 
-            // Trigger visuell lekksje under utpakking
-            triggerRamFlash(data.dek_in_memory, data.plaintext);
+            // --- RAM LOAD ---
+            document.getElementById("vaultBox").classList.remove("neon-border-yellow");
+            document.getElementById("ramBox").classList.add("neon-border-red");
+            document.getElementById("ramWarning").classList.remove("hidden");
+            
+            await logTerminal("Plaintext DEK received. Loading into memory...", "error");
+            document.getElementById("ramDek").style.opacity = "1";
+            scrambleText("ramDek", data.dek_in_memory, 800);
+            await sleep(800);
+
+            await logTerminal("Decrypting payload in memory...", "warn", true);
+            document.getElementById("ramData").style.opacity = "1";
+            scrambleText("ramData", data.plaintext, 600);
+            await sleep(1000);
+
+            // --- CLIENT ---
+            document.getElementById("ramBox").classList.remove("neon-border-red");
+            document.getElementById("clientBox").classList.add("neon-border-blue");
+            await logTerminal("Returning plaintext to application...", "highlight");
+            scrambleText("outputText", data.plaintext, 600);
+            await sleep(1000);
+
+            // --- ZEROIZATION ---
+            document.getElementById("clientBox").classList.remove("neon-border-blue");
+            document.getElementById("ramWarning").classList.add("hidden");
+            await logTerminal("Executing SECURE ZEROIZATION.", "highlight");
+            secureWipe("ramDek");
+            secureWipe("ramData");
+
+            document.getElementById("btnDecrypt").disabled = false;
         }
     </script>
 </body>
